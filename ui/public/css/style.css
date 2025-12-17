@@ -1,0 +1,32 @@
+/* Body background */
+body {
+  font-family: Arial;
+  background-color: #f0f2f5;
+}
+
+/* Product card styling */
+.card {
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  background: #fff;
+}
+
+/* ---- PRIMARY BUTTON COLOR OVERRIDE ---- */
+.btn-primary {
+  --bs-btn-color: #fff !important;
+  --bs-btn-bg: #8dacda !important;
+  --bs-btn-border-color: #8dacda !important;
+  --bs-btn-hover-bg: #8dacda !important;
+  --bs-btn-hover-border-color: #8dacda !important;
+  --bs-btn-active-bg: #8dacda !important;
+  --bs-btn-active-border-color: #8dacda !important;
+}
+
+/* ---- NAVBAR COLOR OVERRIDE ---- */
+.bg-primary {
+  --bs-primary-rgb: 255, 0, 102 !important;
+  background-color: #8dacda !important;
+}
+.w-45 {
+  width: 45%;
+}

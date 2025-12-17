@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Online Shop - Products</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+
+<body>
+  <!-- NAVBAR -->
+  <nav class="navbar navbar-expand-lg navbar-dark bg-primary px-4">
+    <a class="navbar-brand" href="/">Online Shop</a>
+
+    <div class="ms-auto d-flex align-items-center" id="navUserBox">
+
+    <!-- Will be filled by JS: Login OR Profile/Logout -->
+
+    </div>
+  </nav>
+
+  <div class="container py-4">
+    <h2 class="mb-4 text-center">Available Products</h2>
+    <div id="productContainer" class="row g-4"></div>
+  </div>
+
+<!-- CART MODAL -->
+<div class="modal fade" id="cartModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      
+      <div class="modal-header">
+        <h5 class="modal-title">Your Cart</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+
+      <div class="modal-body">
+        <ul id="cartItems" class="list-group"></ul>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+        <button class="btn btn-success" onclick="goToCheckoutPage()">Proceed to Checkout</button>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.1/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+function goToCheckoutPage() {
+  window.location.href = "/checkout";
+}
+</script>
+<script>
+// 🎯 Navbar Login/Profile UI
+function updateNavbarUser() {
+  const token = localStorage.getItem("token");
+  const email = localStorage.getItem("email");
+  const box = document.getElementById("navUserBox");
+
+  if (!token) {
+    box.innerHTML = `
+      <button class="btn btn-light me-3" onclick="showLoginModal()">Login</button>
+      <button class="btn btn-warning position-relative" data-bs-toggle="modal" data-bs-target="#cartModal">
+        🛒 Cart <span class="badge bg-danger rounded-circle" id="cartCount">0</span>
+      </button>
+    `;
+    return;
+  }
+
+  let firstName = email ? email.split("@")[0] : "User";
+  firstName = firstName.charAt(0).toUpperCase() + firstName.slice(1);
+
+  box.innerHTML = `
+    <span class="text-white me-3 fw-bold">Hello, ${firstName}</span>
+
+    <a href="/profile" class="btn btn-light me-3">Profile</a>
+
+    <button class="btn btn-danger me-3" onclick="logoutUser()">Logout</button>
+
+    <button class="btn btn-warning position-relative" data-bs-toggle="modal" data-bs-target="#cartModal">
+      🛒 Cart <span class="badge bg-danger rounded-circle" id="cartCount">0</span>
+    </button>
+  `;
+}
+
+function logoutUser() {
+  localStorage.removeItem("token");
+  localStorage.removeItem("email");
+  window.location.href = "/";
+}
+
+function showLoginModal() {
+  new bootstrap.Modal(document.getElementById("authModal")).show();
+}
+
+updateNavbarUser();
+</script>
+
+<script>
+// CHECKOUT HANDLER
+function goCheckout() {
+  const token = localStorage.getItem("token");
+  if (!token) {
+    new bootstrap.Modal(document.getElementById("authModal")).show();
+    return;
+  }
+  window.location.href = "/checkout";
+}
+
+const API_BASE = "http://localhost:3000";
+let cart = JSON.parse(localStorage.getItem("cart")) || [];
+
+function normalizeQty(item) {
+  if (!item.qty || item.qty < 1 || isNaN(item.qty)) item.qty = 1;
+}
+
+function updateCartCount() {
+  let total = cart.reduce((sum, p) => sum + p.qty, 0);
+  document.getElementById("cartCount").textContent = total;
+}
+
+function saveCart() {
+  localStorage.setItem("cart", JSON.stringify(cart));
+  updateCartCount();
+}
+
+// ADD TO CART
+function addToCart(product) {
+  let existing = cart.find(p => p.id === product.id);
+
+  if (!existing) {
+    let newItem = { ...product, qty: 1 };
+    normalizeQty(newItem);
+    cart.push(newItem);
+
+    document.getElementById(`btn-${product.id}`).outerHTML = qtyButtons(product.id, 1);
+  }
+  else {
+    existing.qty++;
+    normalizeQty(existing);
+    document.getElementById(`qty-${product.id}`).innerText = existing.qty;
+  }
+
+  saveCart();
+  showCartItems();
+}
+
+// PRODUCT PAGE QUANTITY BUTTON UI
+function qtyButtons(id, qty) {
+  return `
+    <div class="d-flex justify-content-between align-items-center border rounded p-1">
+      <button class="btn btn-sm btn-danger" onclick="decreaseQty(${id})">-</button>
+      <span id="qty-${id}" class="px-2 fw-bold">${qty}</span>
+      <button class="btn btn-sm btn-success" onclick="increaseQty(${id})">+</button>
+    </div>
+  `;
+}
+
+function increaseQty(id) {
+  let item = cart.find(p => p.id === id);
+  normalizeQty(item);
+
+  item.qty++;
+  document.getElementById(`qty-${id}`).innerText = item.qty;
+
+  saveCart();
+  showCartItems();
+}
+
+function decreaseQty(id) {
+  let item = cart.find(p => p.id === id);
+  normalizeQty(item);
+
+  item.qty--;
+
+  if (item.qty <= 0) {
+    cart = cart.filter(p => p.id !== id);
+
+    document.getElementById(`qty-${id}`).parentElement.outerHTML =
+      `<button class="btn btn-primary w-100" id="btn-${id}" onclick='addToCart(${JSON.stringify(item)})'>Add to Cart</button>`;
+  }
+  else {
+    document.getElementById(`qty-${id}`).innerText = item.qty;
+  }
+
+  saveCart();
+  showCartItems();
+}
+
+
+// CART MODAL
+function showCartItems() {
+  const cartList = document.getElementById("cartItems");
+  cartList.innerHTML = "";
+
+  if (cart.length === 0) {
+    cartList.innerHTML = "<p class='text-center'>Your cart is empty</p>";
+    return;
+  }
+
+  let total = 0;
+
+  cart.forEach(item => {
+    normalizeQty(item);
+    let price = Number(item.price);
+    let itemTotal = price * item.qty;
+    total += itemTotal;
+
+    cartList.innerHTML += `
+      <li class="list-group-item d-flex justify-content-between align-items-center">
+
+        <div>
+          <strong>${item.name}</strong><br>
+          <small>₹${price} × ${item.qty} = <b>₹${itemTotal}</b></small>
+        </div>
+
+        <div class="d-flex align-items-center">
+          <button class="btn btn-sm btn-danger" onclick="decreaseQtyInCart(${item.id})">-</button>
+          <span class="px-2 fw-bold" id="cartqty-${item.id}">${item.qty}</span>
+          <button class="btn btn-sm btn-success" onclick="increaseQtyInCart(${item.id})">+</button>
+          <button class="btn btn-sm btn-outline-danger ms-3" onclick="removeItemCompletely(${item.id})">Remove</button>
+        </div>
+
+      </li>
+    `;
+  });
+
+  cartList.innerHTML += `
+    <li class="list-group-item d-flex justify-content-between fw-bold">
+      <span>Total</span>
+      <span>₹${total}</span>
+    </li>
+  `;
+}
+
+
+// CART QTY BUTTONS
+function increaseQtyInCart(id) {
+  let item = cart.find(p => p.id === id);
+  normalizeQty(item);
+
+  item.qty++;
+  saveCart();
+  showCartItems();
+  updateProductQty(id);
+}
+
+function decreaseQtyInCart(id) {
+  let item = cart.find(p => p.id === id);
+  normalizeQty(item);
+
+  item.qty--;
+
+  if (item.qty <= 0) cart = cart.filter(p => p.id !== id);
+
+  saveCart();
+  showCartItems();
+  updateProductQty(id);
+}
+
+function removeItemCompletely(id) {
+  cart = cart.filter(p => p.id !== id);
+  saveCart();
+  showCartItems();
+  updateProductQty(id);
+}
+
+
+// SYNC PRODUCT PAGE BUTTONS WITH CART
+function updateProductQty(id) {
+  let item = cart.find(p => p.id === id);
+
+  if (!item) {
+    let cardBtn = document.getElementById(`qty-${id}`);
+    if (cardBtn) {
+      cardBtn.parentElement.outerHTML =
+        `<button class="btn btn-primary w-100" id="btn-${id}" onclick='addToCart({"id":${id}})'>Add to Cart</button>`;
+    }
+  }
+  else {
+    let qtySpan = document.getElementById(`qty-${id}`);
+    if (qtySpan) qtySpan.innerText = item.qty;
+  }
+}
+
+
+// LOAD PRODUCTS
+async function loadProducts() {
+  const res = await fetch(`${API_BASE}/api/products/all`);
+  const products = await res.json();
+  renderProducts(products);
+}
+
+function renderProducts(products) {
+  const container = document.getElementById("productContainer");
+  container.innerHTML = "";
+
+  products.forEach(p => {
+    let existing = cart.find(x => x.id === p.id);
+
+    container.innerHTML += `
+      <div class="col-md-4">
+        <div class="card shadow-sm">
+          <div class="card-body">
+            <h5 class="card-title">${p.name}</h5>
+            <p>${p.description || ""}</p>
+            <h6 class="text-success">₹${p.price}</h6>
+
+            ${
+              existing
+                ? qtyButtons(p.id, existing.qty)
+                : `<button class="btn btn-primary w-100" id="btn-${p.id}" onclick='addToCart(${JSON.stringify(p)})'>Add to Cart</button>`
+            }
+          </div>
+        </div>
+      </div>
+    `;
+  });
+}
+
+
+updateCartCount();
+loadProducts();
+
+document.getElementById("cartModal").addEventListener("show.bs.modal", showCartItems);
+</script>
+<!-- LOGIN MODAL -->
+<div class="modal fade" id="authModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+
+      <div class="modal-header">
+        <h5 class="modal-title">Login</h5>
+        <button class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+
+      <div class="modal-body">
+        <form id="loginFormIndex">
+
+          <div class="mb-3">
+            <label>Email</label>
+            <input id="loginEmailIndex" type="email" class="form-control" required>
+          </div>
+
+          <div class="mb-3">
+            <label>Password</label>
+            <input id="loginPasswordIndex" type="password" class="form-control" required>
+          </div>
+
+          <button class="btn btn-primary w-100 mt-2">Login</button>
+        </form>
+        <p id="loginErrorIndex" class="text-danger text-center mt-2"></p>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+document.getElementById("loginFormIndex").addEventListener("submit", async (e) => {
+  e.preventDefault();
+
+  const email = document.getElementById("loginEmailIndex").value;
+  const password = document.getElementById("loginPasswordIndex").value;
+
+  const res = await fetch("http://localhost:3000/api/users/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password })
+  });
+
+  const data = await res.json();
+
+  if (!res.ok) {
+    document.getElementById("loginErrorIndex").textContent = data.error;
+    return;
+  }
+
+  localStorage.setItem("token", data.token);
+  localStorage.setItem("email", email);
+
+  location.reload();
+});
+</script>
+
+</body>
+</html>

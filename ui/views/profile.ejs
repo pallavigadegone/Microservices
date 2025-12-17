@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>My Profile</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.1/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+
+  <style>
+    .order-card {
+      border-left: 5px solid #0d6efd;
+      transition: 0.2s;
+    }
+    .order-card:hover {
+      background: #f7faff;
+      transform: scale(1.01);
+    }
+  </style>
+
+</head>
+
+<body class="bg-light">
+
+<nav class="navbar navbar-expand-lg navbar-dark bg-primary px-4">
+  <a class="navbar-brand" href="/">Online Shop</a>
+
+  <div class="ms-auto d-flex gap-2">
+    <button class="btn btn-light" onclick="goBack()">⬅ Back</button>
+    <button class="btn btn-danger" onclick="logoutUser()">Logout</button>
+  </div>
+
+  <!-- <button class="btn btn-danger ms-auto" onclick="logoutUser()">Logout</button> -->
+</nav>
+
+<div class="container py-4">
+
+  <h2 class="mb-4 fw-bold">My Profile</h2>
+
+  <!-- PROFILE CARD -->
+  <div class="card p-4 shadow-sm mb-4">
+    <h5 class="fw-bold mb-3">Account Details</h5>
+    <div id="profileBox"></div>
+  </div>
+
+  <!-- ORDER SECTION -->
+  <h3 class="fw-bold mb-3">My Orders</h3>
+  <div id="orderList"></div>
+
+</div>
+
+
+<script>
+const token = localStorage.getItem("token");
+const email = localStorage.getItem("email");
+
+if (!token) window.location.href = "/";
+
+document.getElementById("profileBox").innerHTML = `
+  <p><strong>Email:</strong> ${email}</p>
+  <p><strong>Username:</strong> ${email.split("@")[0]}</p>
+`;
+
+
+// LOAD ORDERS
+async function loadOrders() {
+  const res = await fetch("http://localhost:3000/api/orders/my-orders", {
+    headers: { "Authorization": "Bearer " + token }
+  });
+
+  const orders = await res.json();
+  const container = document.getElementById("orderList");
+
+  if (orders.length === 0) {
+    container.innerHTML = `<div class="alert alert-info">No orders found.</div>`;
+    return;
+  }
+
+  orders.forEach(o => {
+    let data = {};
+    try { data = JSON.parse(o.product); } catch {}
+
+    const customer = data.customer || {};
+    const items = data.items || [];
+
+    const date = new Date(o.createdAt).toLocaleString();
+
+    let itemsHTML = items.map(it => `
+      <li class="list-group-item d-flex justify-content-between">
+        <div>
+          <strong>${it.name}</strong><br>
+          <small>${it.qty} × ₹${it.price}</small>
+        </div>
+        <strong class="text-success">₹${it.qty * it.price}</strong>
+      </li>
+    `).join("");
+
+    container.innerHTML += `
+      <div class="card mb-3 p-3 shadow-sm order-card">
+
+        <div class="d-flex justify-content-between">
+          <h5 class="fw-bold">Order #${o.id}</h5>
+          <span class="fw-bold text-success">₹${o.amount}</span>
+        </div>
+
+        <small class="text-muted">Placed on ${date}</small>
+        <hr>
+
+        <p><strong>Customer:</strong> ${customer.name}</p>
+        <p><strong>Phone:</strong> ${customer.phone}</p>
+        <p><strong>Address:</strong> ${customer.address}</p>
+
+        <button class="btn btn-primary btn-sm mt-2" 
+                data-bs-toggle="collapse"
+                data-bs-target="#order-${o.id}">
+          View Items
+        </button>
+
+        <div id="order-${o.id}" class="collapse mt-3">
+          <ul class="list-group">
+            ${itemsHTML}
+          </ul>
+        </div>
+
+      </div>
+    `;
+  });
+}
+
+loadOrders();
+
+function goBack() {
+  window.location.href = "/";
+}
+
+function logoutUser() {
+  localStorage.removeItem("token");
+  localStorage.removeItem("email");
+  window.location.href = "/";
+}
+</script>
+
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.1/dist/js/bootstrap.bundle.min.js"></script>
+
+</body>
+</html>
